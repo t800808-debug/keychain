@@ -173,8 +173,12 @@
 </div>
 
 <script>
-window.addEventListener('error',e=>{const d=document.getElementById('diagErr');if(d)d.textContent='錯誤：'+e.message+' @'+(e.lineno||'');});
-window.addEventListener('unhandledrejection',e=>{const d=document.getElementById('diagErr');if(d)d.textContent='錯誤：'+(e.reason&&e.reason.message||e.reason);});
+window.onerror=function(m,src,l){var d=document.getElementById('diagErr');if(d)d.textContent='錯誤：'+m+' @行'+l;};
+window.addEventListener('unhandledrejection',function(e){var d=document.getElementById('diagErr');if(d)d.textContent='錯誤：'+(e.reason&&e.reason.message||e.reason);});
+document.getElementById('diagJs').textContent='偵錯層已載入，主程式載入中…';
+</script>
+<script>
+(function(){
 const UUID=u=>`0000${u.toLowerCase()}-0000-1000-8000-00805f9b34fb`;
 const SVC_SCAN=UUID('d42d'), SVC_FFF0=UUID('fff0'), SVC_DEVINFO=UUID('180a');
 const C_FFF4=UUID('fff4'), C_FFF5=UUID('fff5'), C_FFF6=UUID('fff6'), C_VER=UUID('2a28');
@@ -347,7 +351,8 @@ $('#btnClear').onclick=()=>log.innerHTML='';
 renderCanvas();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v2';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v3';
+})();
 </script>
 </body>
 </html>
