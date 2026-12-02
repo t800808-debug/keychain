@@ -124,7 +124,12 @@
     <div class="grid" style="margin-top:9px">
       <button id="btnRender">預覽</button>
       <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--ink)">
-        <input type="checkbox" id="invert" style="width:auto">反白（白字黑底）</label>
+        <input type="checkbox" id="invert" style="width:auto">底色字色互換</label>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <div><label>螢幕類型</label><select id="cmode"><option value="2">三色（2-bit，紅黑白）</option><option value="1">黑白（1-bit）</option></select></div>
+      <div><label>底色</label><select id="bgc"><option value="1">白</option><option value="0">黑</option><option value="3">紅</option><option value="2">黃</option></select></div>
+      <div><label>字色</label><select id="fgc"><option value="0">黑</option><option value="3">紅</option><option value="1">白</option><option value="2">黃</option></select></div>
     </div>
     <canvas id="cv" width="200" height="200"></canvas>
     <button class="primary" id="btnPush" style="width:100%" disabled>推送到鑰匙圈</button>
@@ -284,12 +289,15 @@ document.querySelectorAll('[data-raw]').forEach(btn=>btn.onclick=()=>{
   writeChar(btn.dataset.raw==='FFF4'?cFFF4:cFFF5,frame(parts));});
 
 // --- image render + pack (matches q4.h: 1-bit, MSB first, white=1 black=0) ---
+const PAL=['rgb(0,0,0)','rgb(245,245,245)','rgb(250,240,51)','rgb(235,26,26)'];
+const PALRGB=[[0,0,0],[245,245,245],[250,240,51],[235,26,26]];
 function renderCanvas(){
   const w=Math.max(8,+$('#imgW').value|0), h=Math.max(8,+$('#imgH').value|0);
   const cv=$('#cv');cv.width=w;cv.height=h;const g=cv.getContext('2d');
-  const inv=$('#invert').checked;
-  g.fillStyle=inv?'#000':'#fff';g.fillRect(0,0,w,h);
-  g.fillStyle=inv?'#fff':'#000';g.textAlign='center';g.textBaseline='middle';
+  const inv=$('#invert').checked;let bi=+$('#bgc').value,fi=+$('#fgc').value;if(inv){const t=bi;bi=fi;fi=t;}
+  if($('#cmode').value==='1'){bi=bi===0?0:1;fi=fi===0?0:1;}
+  g.fillStyle=PAL[bi];g.fillRect(0,0,w,h);
+  g.fillStyle=PAL[fi];g.textAlign='center';g.textBaseline='middle';
   let fs=Math.floor(h*0.72),txt=$('#predText').value||'';
   g.font=`bold ${fs}px -apple-system,"PingFang TC",sans-serif`;
   while(g.measureText(txt).width>w*0.88&&fs>8){fs-=2;g.font=`bold ${fs}px sans-serif`;}
@@ -298,19 +306,24 @@ function renderCanvas(){
 }
 function packBits(w,h){
   const g=$('#cv').getContext('2d'),d=g.getImageData(0,0,w,h).data;
-  const out=new Uint8Array(Math.ceil(w*h/8));let bit=7,byte=0,p=0;
+  const two=$('#cmode').value!=='1';
+  const nearest=(r,gg,b)=>{let bi=0,bd=1e18;const n=two?4:2;
+    for(let k=0;k<n;k++){const p=PALRGB[k],dr=r-p[0],dg=gg-p[1],db=b-p[2];
+      const dd=0.299*dr*dr+0.587*dg*dg+0.114*db*db;if(dd<bd){bd=dd;bi=k;}}return bi;};
+  const bpp=two?2:1, out=new Uint8Array(Math.ceil(w*h*bpp/8));
+  let shift=8-bpp,byte=0,p=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=(y*w+x)*4,lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
-    const v=lum>=128?1:0;          // white=1, black=0
-    byte|=(v&1)<<bit;bit--;
-    if(bit<0){out[p++]=byte;bit=7;byte=0;}
+    const i=(y*w+x)*4, v=nearest(d[i],d[i+1],d[i+2]);
+    byte|=(v&(two?3:1))<<shift; shift-=bpp;
+    if(shift<0){out[p++]=byte;shift=8-bpp;byte=0;}
   }
-  if(bit!==7)out[p++]=byte;
+  if(shift!==8-bpp)out[p++]=byte;
   return out;
 }
 
 // --- image transfer per q4.d ---
 $('#btnRender').onclick=renderCanvas;
+['#cmode','#bgc','#fgc','#invert','#predText','#imgW','#imgH'].forEach(q=>$(q).addEventListener('change',renderCanvas));
 $('#btnPush').onclick=()=>{
   if(!cFFF5){L('無 FFF5 特徵，無法推圖','er');return;}
   const{w,h}=renderCanvas();
@@ -351,7 +364,7 @@ $('#btnClear').onclick=()=>log.innerHTML='';
 renderCanvas();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v4';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v5';
 })();
 </script>
 </body>
