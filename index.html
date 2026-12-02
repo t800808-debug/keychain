@@ -131,6 +131,14 @@
       <div><label>底色</label><select id="bgc"><option value="1">白</option><option value="0">黑</option><option value="3">紅</option><option value="2">黃</option></select></div>
       <div><label>字色</label><select id="fgc"><option value="0">黑</option><option value="3">紅</option><option value="1">白</option><option value="2">黃</option></select></div>
     </div>
+    <div class="row" style="margin-top:9px">
+      <div><label>上下偏移（列，負＝往上）</label><input id="offY" type="number" value="0"></div>
+      <div><label>左右偏移（行，負＝往左）</label><input id="offX" type="number" value="0"></div>
+    </div>
+    <div class="grid" style="margin-top:9px">
+      <button id="btnCal">推送校正圖（量偏移用）</button>
+      <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="calMode" style="width:auto">預覽顯示校正圖</label>
+    </div>
     <canvas id="cv" width="200" height="200"></canvas>
     <button class="primary" id="btnPush" style="width:100%" disabled>推送到鑰匙圈</button>
     <div class="bar"><i id="prog"></i></div>
@@ -249,7 +257,7 @@ function onNotify(e){
     for(let i=0;i+6<=b.length;i++){
       if(b[i]==0x11&&b[i+1]==0x22&&b[i+2]==0x33&&b[i+3]==0x44&&b[i+4]==0x01){
         const st=b[i+5];
-        if(st==1){xfer.idx++;sendImgPacket();}
+        if(st==1){clearTimeout(xfer._t);xfer.idx++;sendImgPacket();}
         else{L('裝置回報錯誤碼 '+st+'（1=OK 2=位址 4=表頭 5=表尾 6=CRC）','er');
           failXfer('裝置拒收，狀態='+st);}
         return;
@@ -296,6 +304,14 @@ function renderCanvas(){
   const cv=$('#cv');cv.width=w;cv.height=h;const g=cv.getContext('2d');
   const inv=$('#invert').checked;let bi=+$('#bgc').value,fi=+$('#fgc').value;if(inv){const t=bi;bi=fi;fi=t;}
   if($('#cmode').value==='1'){bi=bi===0?0:1;fi=fi===0?0:1;}
+  if(window.__cal){g.fillStyle=PAL[1];g.fillRect(0,0,w,h);g.fillStyle=PAL[0];
+    g.fillRect(0,0,w,2);g.fillRect(0,h-2,w,2);g.fillRect(0,0,2,h);g.fillRect(w-2,0,2,h);
+    g.font='bold 14px sans-serif';g.textBaseline='top';
+    for(let y=25;y<h;y+=25){g.fillStyle=y%50?PAL[3]:PAL[0];g.fillRect(0,y,w,1);g.fillText(String(y),4,y+2);}
+    g.fillStyle=PAL[3];g.fillRect(w/2-1,0,2,h);
+    g.fillStyle=PAL[0];g.textAlign='right';g.fillText('TR',w-4,4);g.textAlign='left';g.fillText('TL',20,4);
+    g.textBaseline='bottom';g.fillText('BL',20,h-4);g.textAlign='right';g.fillText('BR',w-4,h-4);
+    return {w,h};}
   g.fillStyle=PAL[bi];g.fillRect(0,0,w,h);
   g.fillStyle=PAL[fi];g.textAlign='center';g.textBaseline='middle';
   let fs=Math.floor(h*0.72),txt=$('#predText').value||'';
@@ -313,7 +329,9 @@ function packBits(w,h){
   const bpp=two?2:1, out=new Uint8Array(Math.ceil(w*h*bpp/8));
   let shift=8-bpp,byte=0,p=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=(y*w+x)*4, v=nearest(d[i],d[i+1],d[i+2]);
+    const oy=+$('#offY').value|0, ox=+$('#offX').value|0;
+    const sy=((y+oy)%h+h)%h, sx=((x+ox)%w+w)%w;
+    const i=(sy*w+sx)*4, v=nearest(d[i],d[i+1],d[i+2]);
     byte|=(v&(two?3:1))<<shift; shift-=bpp;
     if(shift<0){out[p++]=byte;shift=8-bpp;byte=0;}
   }
@@ -324,7 +342,7 @@ function packBits(w,h){
 // --- image transfer per q4.d ---
 $('#btnRender').onclick=renderCanvas;
 ['#cmode','#bgc','#fgc','#invert','#predText','#imgW','#imgH'].forEach(q=>$(q).addEventListener('change',renderCanvas));
-$('#btnPush').onclick=()=>{
+function doPush(){
   if(!cFFF5){L('無 FFF5 特徵，無法推圖','er');return;}
   const{w,h}=renderCanvas();
   const bytes=packBits(w,h);
@@ -332,7 +350,11 @@ $('#btnPush').onclick=()=>{
     index:+$('#imgIdx').value&0xFFFF};
   L(`開始推圖：${w}×${h}，${bytes.length} bytes，${xfer.packets} 段`,'tx');
   $('#btnPush').disabled=true;sendImgPacket();
-};
+}
+$('#btnPush').onclick=()=>{window.__cal=$('#calMode').checked;doPush();window.__cal=false;renderCanvas();};
+$('#btnCal').onclick=()=>{window.__cal=true;doPush();setTimeout(()=>{window.__cal=$('#calMode').checked;},0);};
+$('#calMode').addEventListener('change',()=>{window.__cal=$('#calMode').checked;renderCanvas();});
+['#offY','#offX'].forEach(q=>$(q).addEventListener('change',renderCanvas));
 async function sendImgPacket(){
   if(!xfer)return;
   if(xfer.idx>=xfer.packets){L('推圖完成 ✓','rx');$('#prog').style.width='100%';
@@ -350,10 +372,9 @@ async function sendImgPacket(){
   body.push(0x55,0x66,0x77,0x88);
   const c=crc16(body);body.push(c&255,(c>>8)&255);
   $('#prog').style.width=Math.round(pk/xfer.packets*100)+'%';
+  clearTimeout(xfer._t);const myIdx=xfer.idx;
+  xfer._t=setTimeout(()=>{if(xfer&&xfer.idx===myIdx){L('（逾時未收 ACK，重送本段）','mu');sendImgPacket();}},2500);
   await writeChar(cFFF5,Uint8Array.from(body));
-  // fallback: if device gives no ACK (e.g. write-with-response devices), auto-advance after timeout
-  clearTimeout(xfer._t);xfer._t=setTimeout(()=>{if(xfer){L('（逾時未收 ACK，自動續送下一段）','mu');
-    xfer.idx++;sendImgPacket();}},1500);
 }
 function failXfer(m){L('推圖中止：'+m,'er');if(xfer){clearTimeout(xfer._t);}xfer=null;$('#btnPush').disabled=false;}
 
@@ -364,7 +385,7 @@ $('#btnClear').onclick=()=>log.innerHTML='';
 renderCanvas();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v5';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v6';
 })();
 </script>
 </body>
