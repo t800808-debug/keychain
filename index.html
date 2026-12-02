@@ -205,7 +205,7 @@ async function connect(all){
     L(all?'掃描所有裝置…':'開始掃描…');toast('開始掃描…');
     const opt=[SVC_SCAN,SVC_FFF0,SVC_DEVINFO];
     device=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{
-      filters:[{services:[SVC_SCAN]},{services:[SVC_FFF0]},{namePrefix:'P'}],optionalServices:opt});
+      filters:[{services:[SVC_SCAN]}],optionalServices:opt});
     device.addEventListener('gattserverdisconnected',onDisc);
     $('#devname').textContent=device.name||'裝置';
     L('連線中：'+(device.name||device.id));
@@ -351,7 +351,7 @@ $('#btnClear').onclick=()=>log.innerHTML='';
 renderCanvas();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v3';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v4';
 })();
 </script>
 </body>
