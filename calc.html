@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000"><meta name="robots" content="noindex">
+<title>計算機</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}html,body{background:#000;color:#fff;width:100%;height:100%;overflow:hidden}.c{width:100%;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:10px 14px 16px;position:relative}.tb{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;z-index:10}.ib{width:36px;height:36px;border-radius:50%;background:#1c1c1e;display:flex;align-items:center;justify-content:center;color:#77777c}.ib.on{color:#fff}.k{position:absolute;top:52px;right:18px;font-size:11px;color:#2c2c2e;letter-spacing:.5px}.d{width:100%;text-align:right;padding:0 10px 14px}.s{font-size:22px;color:#8e8e93;min-height:28px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m{font-size:80px;font-weight:300;line-height:1.05;letter-spacing:-1px;white-space:nowrap}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;width:min(100%,calc((100vh - 250px)*.8 + 33px))}.g button{aspect-ratio:1/1;border-radius:50%;border:none;font-size:34px;display:flex;align-items:center;justify-content:center;min-width:0;padding:0}.g button:active{filter:brightness(1.45)}.b1{background:#5c5c5f;color:#fff;font-size:28px!important}.b2{background:#2c2c2e;color:#fff}.b3{background:#ff9f0a;color:#fff;font-size:38px!important;padding-bottom:3px!important}.p{display:none;position:fixed;inset:0;background:#000;z-index:20;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto}.p.on{display:flex}.v{font-size:44px;font-weight:700;color:#30d158;letter-spacing:3px}.l{width:100%;background:#1c1c1e;border-radius:12px;padding:12px;text-align:left;font-size:13px;color:#aeaeb2;height:130px;flex:none;overflow-y:auto}input[type=text],select{background:#2c2c2e;border:1px solid #3a3a3c;color:#fff;padding:8px;border-radius:8px;font-size:16px;text-align:center}input[type=text]{width:130px;user-select:text;-webkit-user-select:text}.bk{padding:12px 28px;border-radius:24px;background:#333;color:#fff;font-size:16px;border:none}.go{background:#d4af37;color:#201700;font-weight:700}#st{font-size:16px;color:#ff6961}#st.on{color:#30d158}#cv{width:110px;height:110px;border-radius:6px;flex:none}</style></head><body>
+<div class="c"><div class="tb"><div class="ib" id="trg"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg></div><div class="ib on" onclick="testSpk()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/><line x1="8" y1="19" x2="12" y2="19"/><line x1="16" y1="19" x2="16.01" y2="19"/></svg></div></div>
+<div class="k" id="pk">v2.4.0</div><div class="d"><div class="s" id="sub"></div><div class="m" id="main">0</div></div>
+<div class="g"><button class="b1" onclick="del()"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg></button><button class="b1" id="ac" onclick="clr()">AC</button><button class="b1" onclick="pct()">%</button><button class="b3" onclick="op('/')">÷</button>
+<button class="b2" onclick="num('7')">7</button><button class="b2" onclick="num('8')">8</button><button class="b2" onclick="num('9')">9</button><button class="b3" onclick="op('*')">×</button>
+<button class="b2" onclick="num('4')">4</button><button class="b2" onclick="num('5')">5</button><button class="b2" onclick="num('6')">6</button><button class="b3" onclick="op('-')">−</button>
+<button class="b2" onclick="num('1')">1</button><button class="b2" onclick="num('2')">2</button><button class="b2" onclick="num('3')">3</button><button class="b3" onclick="op('+')">+</button>
+<button class="b2" style="font-size:26px" onclick="sgn()">⁺/₋</button><button class="b2" onclick="num('0')">0</button><button class="b2" onclick="dot()">.</button><button class="b3" onclick="eq()">=</button></div></div>
+<div class="p" id="pnl"><div id="st">鑰匙圈未連線</div><button class="bk go" id="cn">連線鑰匙圈</button>
+<div>底色 <select id="bg"><option value="1">白</option><option value="0">黑</option><option value="3">紅</option><option value="2">黃</option></select>　字色 <select id="fg"><option value="0">黑</option><option value="3">紅</option><option value="1">白</option><option value="2">黃</option></select></div>
+<canvas id="cv" width="200" height="200"></canvas><button class="bk" id="ts">試推 88</button>
+<label style="font-size:15px"><input type="checkbox" id="spkOn" style="width:18px;height:18px;vertical-align:middle"> 戴耳機模式（按 AC 語音）</label>
+<div>Room <input type="text" id="rm" placeholder="留空＝關閉" autocomplete="off"></div>
+<div class="v" id="val">—</div><div class="l" id="lg"></div><button class="bk" onclick="closePnl()">Back</button></div>
+<script>
+window.onerror=function(m,s,l){var b=document.getElementById("lg");if(b)b.textContent="錯誤："+m+" @"+l;};
+function $(i){return document.getElementById(i);}
+function log(t){var d=document.createElement("div");d.textContent=new Date().toTimeString().slice(0,8)+" "+t;$("lg").prepend(d);}
+function sv(k,v){try{localStorage.setItem("calc_"+k,v);}catch(e){}}
+function ld(k){try{return localStorage.getItem("calc_"+k);}catch(e){return null;}}
+/* ---- keychain (PhotoTag BLE) ---- */
+var BT=(function(){
+  function U(x){return "0000"+x+"-0000-1000-8000-00805f9b34fb";}
+  var PAL=[[0,0,0],[245,245,245],[250,240,51],[235,26,26]];
+  var dev=null,f5=null,f6=null,ack=null,want=null,busy=false,joining=null,lost=false;
+  function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  function up(){return !!(dev&&dev.gatt.connected&&f5&&f6);}
+  function show(){var o=up();$("st").textContent=o?"鑰匙圈已連線 ✓":(dev?"重新連線中…":"鑰匙圈未連線");$("st").className=o?"on":"";$("trg").className=o?"ib on":"ib";}
+  function crc(b){var c=65535;for(var i=0;i<b.length;i++){c^=b[i];for(var k=0;k<8;k++)c=c&1?(c>>1)^40961:c>>1;}return c;}
+  function note(e){
+    var v=e.target.value,b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
+    for(var i=0;i+12<=b.length;i++){
+      if(b[i]!==17||b[i+1]!==34||b[i+2]!==51||b[i+3]!==68||b[i+4]!==1)continue;
+      if(crc(b.subarray(i,i+10))!==(b[i+10]|b[i+11]<<8))continue;
+      if(ack){var a=ack;ack=null;a(b[i+5]);}
+      return;
+    }
+  }
+  async function open(){
+    f5=f6=null;
+    var g=await dev.gatt.connect(),ss=await g.getPrimaryServices(),a=null,b=null;
+    for(var s of ss){var cs;try{cs=await s.getCharacteristics();}catch(e){continue;}
+      for(var c of cs){var u=c.uuid.toLowerCase();if(u.indexOf("fff5")>=0)a=c;else if(u.indexOf("fff6")>=0)b=c;}}
+    if(!a||!b)throw new Error("這不是 PhotoTag 鑰匙圈");
+    b.addEventListener("characteristicvaluechanged",note);await b.startNotifications();
+    f5=a;f6=b;show();log("鑰匙圈已連線");
+  }
+  function join(){if(up())return Promise.resolve();if(!joining)joining=open().finally(function(){joining=null;});return joining;}
+  async function keep(){
+    if(lost)return;lost=true;
+    while(dev&&!up()){try{await Promise.race([join(),wait(12000).then(function(){throw new Error("逾時");})]);}catch(e){log("重連："+e.message);await wait(1500);}}
+    lost=false;show();
+  }
+  async function pick(){
+    if(!navigator.bluetooth){log("這個瀏覽器不支援藍牙，請用 Bluefy 開");return;}
+    try{
+      var d=await navigator.bluetooth.requestDevice({filters:[{services:[U("d42d")]}],optionalServices:[U("d42d"),U("fff0"),U("180a")]});
+      if(d!==dev){dev=d;d.addEventListener("gattserverdisconnected",function(){if(d!==dev)return;f5=f6=null;if(ack){var a=ack;ack=null;a(-1);}log("鑰匙圈斷線");show();keep();});}
+      show();await join();
+    }catch(e){log("連線失敗："+e.message);if(!up())dev=null;show();}
+  }
+  function draw(t){
+    var g=$("cv").getContext("2d"),bi=+$("bg").value,fi=+$("fg").value,fs=150;
+    function css(i){return "rgb("+PAL[i].join(",")+")";}
+    g.fillStyle=css(bi);g.fillRect(0,0,200,200);g.fillStyle=css(fi);g.textAlign="center";g.textBaseline="alphabetic";
+    do{g.font="bold "+fs+"px -apple-system,sans-serif";fs-=2;}while(g.measureText(t).width>180&&fs>8);
+    var m=g.measureText(t);
+    g.fillText(t,100+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,100+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+    var d=g.getImageData(0,0,200,200).data,out=new Uint8Array(10000);
+    function ds(i,k){var p=PAL[k],a=d[i]-p[0],b=d[i+1]-p[1],c=d[i+2]-p[2];return a*a+b*b+c*c;}
+    for(var n=0;n<40000;n++){var v=ds(n*4,fi)<ds(n*4,bi)?fi:bi;out[n>>2]|=v<<(6-2*(n&3));}
+    return out;
+  }
+  async function send(data){
+    for(var k=0;k<50;k++){
+      var b=[17,34,51,68,0,210,0,1,0,0,39,16,0,k+1,0,200].concat(Array.from(data.subarray(k*200,k*200+200)),[85,102,119,136]),c=crc(b),ok=false,why="";
+      b.push(c&255,c>>8);
+      for(var n=0;n<4&&!ok;n++){
+        if(!up())throw new Error("斷線");
+        var tm,p=new Promise(function(r){ack=r;tm=setTimeout(function(){if(ack===r){ack=null;r(0);}},5000);});
+        try{var pk=Uint8Array.from(b);if(f5.writeValueWithoutResponse)await f5.writeValueWithoutResponse(pk);else await f5.writeValue(pk);}
+        catch(e){clearTimeout(tm);ack=null;why=e.message;await wait(400);continue;}
+        var s=await p;clearTimeout(tm);
+        if(s===1)ok=true;else if(s===-1)throw new Error("斷線");else why=s?"錯誤碼 "+s:"沒有回應";
+      }
+      if(!ok)throw new Error("第 "+(k+1)+" 段"+why);
+      $("st").textContent="傳送中 "+(k+1)+"/50";
+    }
+  }
+  async function push(t){
+    want=String(t);if(busy)return;
+    if(!dev){log("還沒連線鑰匙圈，"+want+" 沒有送出");want=null;return;}
+    busy=true;
+    while(want!==null){
+      var v=want;want=null;
+      for(var n=0;n<4&&want===null;n++){
+        try{
+          if(!up()){keep();for(var q=0;q<60&&!up();q++)await wait(250);if(!up())throw new Error("連不上");}
+          var t0=Date.now();await send(draw(v));
+          log("已送出 "+v+"（"+((Date.now()-t0)/1000).toFixed(1)+" 秒）");break;
+        }catch(e){log(v+" 第 "+(n+1)+" 次失敗："+e.message);await wait(1000);}
+      }
+      show();
+    }
+    busy=false;
+  }
+  return {pick:pick,push:push,draw:draw};
+})();
+$("cn").onclick=BT.pick;$("ts").onclick=function(){BT.push("88");};
+["bg","fg"].forEach(function(k){var o=ld(k);if(o!==null)$(k).value=o;$(k).onchange=function(){sv(k,$(k).value);BT.draw("88");};});
+$("spkOn").checked=ld("spk")==="1";$("spkOn").onchange=function(){sv("spk",$("spkOn").checked?"1":"0");};
+$("rm").value=ld("rm")||"";$("rm").onchange=function(){sv("rm",$("rm").value.trim());conn();};
+BT.draw("88");
+var wl=null;async function awake(){try{if(navigator.wakeLock&&document.visibilityState==="visible")wl=await navigator.wakeLock.request("screen");}catch(e){}}
+document.addEventListener("visibilitychange",awake);document.addEventListener("click",function(){if(!wl||wl.released)awake();});
+document.addEventListener("contextmenu",function(e){e.preventDefault();});
+/* ---- calculator (original logic) ---- */
+var cur="0",prv="",opt=null,rst=false,sec=null,cli=null;
+function room(){return $("rm").value.trim();}
+function conn(){if(cli){cli.end();cli=null;}var r=room();if(!r)return;if(typeof mqtt==="undefined"){var s=document.createElement("script");s.src="https://unpkg.com/mqtt/dist/mqtt.min.js";s.onload=conn;s.onerror=function(){log("MQTT 載入失敗");};document.head.appendChild(s);return;}var t="mentalism/calc/"+r;cli=mqtt.connect("wss://broker.emqx.io:8084/mqtt");cli.on("connect",function(){cli.subscribe(t);log("Connected ["+r+"]");});cli.on("message",function(tp,m){try{var d=JSON.parse(m.toString());log("Captured: "+d.s+" ("+d.f+")");}catch(e){}});}
+function pub(s,f){$("pk").innerText="v2.4."+s;$("val").innerText=s;var r=room();if(r&&cli&&cli.connected)cli.publish("mentalism/calc/"+r,JSON.stringify({s:s,f:f}));}
+function speakDigits(n){if(!$("spkOn").checked||!("speechSynthesis" in window))return;window.speechSynthesis.cancel();var txt=n.toString().split("").map(function(c){return c==="."?"點":(c==="-"?"負":c);}).join("，");var u=new SpeechSynthesisUtterance(txt);u.lang="zh-TW";u.rate=0.85;u.volume=0.35;window.speechSynthesis.speak(u);}
+function testSpk(){if($("spkOn").checked)speakDigits("8899");}
+setTimeout(conn,500);
+function fmt(v){if(v==="Err"||v==="Infinity"||v==="-Infinity"||v==="NaN")return"Err";var s=v.toString();if(s.indexOf("e")!==-1||s.indexOf("E")!==-1)return s;var nv=Number(s);if(!isNaN(nv)&&Math.abs(nv)>=1e15)return nv.toExponential(4);var neg=s.startsWith("-");if(neg)s=s.slice(1);var p=s.split(".");p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,",");return(neg?"-":"")+p.join(".");}
+function upd(){var el=$("main"),d=fmt(cur);el.innerText=d;var l=d.length;el.style.fontSize=l<=7?"80px":l===8?"70px":l===9?"62px":l===10?"55px":l===11?"50px":l===12?"45px":l===13?"41px":"36px";}
+function num(n){if(cur==="Err")cur="0";var dg=cur.replace(/[^0-9]/g,"");if(cur==="0"||rst)cur=n;else if(dg.length<12)cur+=n;rst=false;upd();}
+function del(){if(rst||cur==="Err")return;cur=cur.length>1?cur.slice(0,-1):"0";if(cur==="-")cur="0";upd();}
+function dot(){if(rst||cur==="Err"){cur="0.";rst=false;}else if(cur.indexOf(".")===-1)cur+=".";upd();}
+function clr(){var t=sec||(cur!=="0"&&cur!=="Err"?cur:null);if(t!==null){pub(t,"AC: "+fmt(t));speakDigits(t);BT.push(t);}cur="0";prv="";opt=null;sec=null;rst=false;$("sub").innerText="";upd();}
+function sgn(){if(cur==="0"||cur==="Err")return;cur=cur.startsWith("-")?cur.slice(1):"-"+cur;upd();}
+function pct(){if(cur==="Err")return;cur=(parseFloat(cur)/100).toString();upd();}
+function sym(o){return o==="*"?"×":o==="/"?"÷":o==="-"?"−":o;}
+function op(o){if(cur==="Err")return;if(opt!==null&&!rst)eq();if(sec===null&&cur!=="0"){sec=cur;pub(sec,fmt(sec)+" "+sym(o)+" ...");}prv=cur;opt=o;rst=true;$("sub").innerText=fmt(prv)+sym(o);}
+function eq(){if(opt===null||rst)return;var a=parseFloat(prv),b=parseFloat(cur),r=0;if(opt==="+")r=a+b;if(opt==="-")r=a-b;if(opt==="*")r=a*b;if(opt==="/")r=(b===0?"Err":a/b);if(typeof r==="number"&&!isNaN(r))r=Math.round(r*1e10)/1e10;var f=fmt(prv)+sym(opt)+fmt(cur);$("sub").innerText=f;if(sec!==null)pub(sec,f+" = "+fmt(r));cur=r.toString();opt=null;rst=true;upd();}
+function closePnl(){$("pnl").classList.remove("on");}
+var tm0,trg=$("trg");trg.addEventListener("touchstart",function(e){e.preventDefault();tm0=setTimeout(function(){$("pnl").classList.add("on");},1200);},{passive:false});trg.addEventListener("touchend",function(){clearTimeout(tm0);});
+</script></body></html>
