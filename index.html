@@ -195,7 +195,7 @@ const UUID=u=>`0000${u.toLowerCase()}-0000-1000-8000-00805f9b34fb`;
 const SVC_SCAN=UUID('d42d'), SVC_FFF0=UUID('fff0'), SVC_DEVINFO=UUID('180a');
 const C_FFF4=UUID('fff4'), C_FFF5=UUID('fff5'), C_FFF6=UUID('fff6'), C_VER=UUID('2a28');
 
-let auto=null,opening=false,mq=null,topic='',loading=false;
+let auto=null,opening=false,mqs=[],seen=0,topic='',loading=false;
 let device=null, gatt=null, cFFF4=null, cFFF5=null, cFFF6=null;
 const $=s=>document.querySelector(s), log=$('#log');
 
@@ -401,7 +401,7 @@ function autoDone(ok){
   if(!auto)return;
   if(!auto.run){setTimeout(autoGo,300);return;}
   if(ok){link('✓ '+auto.s+' 已自動送出');
-    if(auto.id){lastId=auto.id;put('kc_last',lastId);if(mq&&mq.connected)mq.publish(topic,'',{qos:1,retain:true});}
+    if(auto.id){lastId=auto.id;put('kc_last',lastId);mqs.forEach(c=>{if(c.connected)c.publish(topic,'',{qos:1,retain:true});});}
     auto=null;return;}
   auto.run=false;
   if(++auto.n>=4){link(auto.s+' 自動推送失敗，請手動按推送',true);auto=null;return;}
@@ -410,22 +410,27 @@ function autoDone(ok){
 function onCalc(raw){
   let d;try{d=JSON.parse(raw);}catch(e){return;}
   if(!d||typeof d.s!=='string'||typeof d.f!=='string'||d.f.indexOf('AC')!==0||!/^-?[0-9.e+-]{1,24}$/.test(d.s))return;
-  if(d.id){if(d.id<=lastId||(auto&&auto.id===d.id))return;if(Math.abs(Date.now()-d.id)>600000){L('略過超過 10 分鐘的舊數字','mu');return;}}
+  if(d.id){if(d.id<=lastId||d.id<=seen)return;if(Math.abs(Date.now()-d.id)>600000){L('略過超過 10 分鐘的舊數字','mu');return;}}
+  if(d.id)seen=d.id;
   auto={s:d.s,id:d.id||0,n:0,run:false};$('#predText').value=d.s;L('計算機送來 '+d.s,'rx');
   link('收到 '+d.s);autoGo();
 }
 function mqStart(){
-  if(mq){mq.end(true);mq=null;}
+  mqs.forEach(c=>c.end(true));mqs=[];
   const r=$('#room').value.trim();if(!r){link('未設定房號');return;}
   if(typeof mqtt==='undefined'){link('載入中…');if(loading)return;loading=true;
     const src=['https://unpkg.com/mqtt/dist/mqtt.min.js','https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js'];
     (function next(){const u=src.shift();if(!u){loading=false;link('連線元件載入失敗，請檢查網路後重新整理',true);return;}
       const e=document.createElement('script');e.src=u;e.onload=()=>{loading=false;mqStart();};e.onerror=next;document.head.appendChild(e);})();return;}
   topic='mentalism/calc/'+r;link('連線中…');
-  const c=mq=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:20,reconnectPeriod:1500});
-  c.on('connect',()=>{if(c!==mq)return;c.subscribe(topic,{qos:1});if(!auto)link('✓ 待命中，計算機按 AC 就會自動推送');});
-  c.on('close',()=>{if(c===mq&&!auto)link('網路斷線，重連中…',true);});
-  c.on('message',(t,m)=>{if(c===mq)onCalc(m.toString());});
+  const set=[];mqs=set;const alive=()=>set===mqs;
+  ['wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081','wss://broker.emqx.io:8084/mqtt'].forEach((url,i)=>{
+    const c=mqtt.connect(url,{keepalive:20,reconnectPeriod:1500,connectTimeout:15000});set.push(c);
+    c.on('error',()=>{});
+    c.on('connect',()=>{if(!alive())return;c.subscribe(topic,{qos:1});if(i<2&&!auto)link('✓ 待命中，計算機按 AC 就會自動推送');});
+    c.on('close',()=>{if(alive()&&!auto&&!set[0].connected&&!set[1].connected)link('網路連線中…');});
+    c.on('message',(t,m)=>{if(alive())onCalc(m.toString());});
+  });
 }
 const qr=new URLSearchParams(location.search).get('room');
 $('#room').value=qr||get('kc_room');if(qr)put('kc_room',qr);
@@ -438,7 +443,7 @@ document.addEventListener('click',awake);
 renderCanvas();mqStart();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v9';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v10';
 })();
 </script>
 </body>
