@@ -115,6 +115,7 @@
   <div class="card">
     <h2><span class="dot"></span>推送預言圖（寫入 FFF5，核心功能）</h2>
     <label>要顯示的字（數字 / 短字，給觀眾看的預言）</label>
+    <div id="linkMsg" style="font-size:13px;color:var(--gold2);margin:0 0 8px">計算機連動：未設定房號</div>
     <input id="predText" value="7" placeholder="例如 7 或 ♠A">
     <div class="row" style="margin-top:9px">
       <div><label>寬 px</label><input id="imgW" type="number" value="200"></div>
@@ -138,6 +139,7 @@
     <canvas id="cv" width="200" height="200"></canvas>
     <button class="primary" id="btnPush" style="width:100%" disabled>推送到鑰匙圈</button>
     <div class="bar"><i id="prog"></i></div>
+    <label>計算機房號（要和計算機裡的 Room 相同）</label><input id="room" autocomplete="off" autocapitalize="characters">
     <div id="pushMsg" style="margin-top:8px;font-size:14px;color:var(--gold2);min-height:22px"></div>
     <div class="hint">螢幕是 200×200，寬高不用改。電子紙換畫面需要一些時間，等畫面停下來再推下一張。</div>
   </div>
@@ -193,6 +195,7 @@ const UUID=u=>`0000${u.toLowerCase()}-0000-1000-8000-00805f9b34fb`;
 const SVC_SCAN=UUID('d42d'), SVC_FFF0=UUID('fff0'), SVC_DEVINFO=UUID('180a');
 const C_FFF4=UUID('fff4'), C_FFF5=UUID('fff5'), C_FFF6=UUID('fff6'), C_VER=UUID('2a28');
 
+let auto=null,opening=false,mq=null,topic='',loading=false;
 let device=null, gatt=null, cFFF4=null, cFFF5=null, cFFF6=null;
 const $=s=>document.querySelector(s), log=$('#log');
 
@@ -220,7 +223,7 @@ async function setup(){
   if(!cFFF5||!cFFF6)throw new Error('找不到 FFF5/FFF6 特徵，可能不是這型裝置');
   cFFF6.addEventListener('characteristicvaluechanged',onNotify);await cFFF6.startNotifications();
   $('#pill').className='pill on';$('#pill').textContent='已連線';$('#diagErr').textContent='';
-  $('#btnConnect').disabled=true;$('#btnDisconnect').disabled=false;busy(false);L('連線完成 ✓','rx');
+  $('#btnConnect').disabled=true;$('#btnDisconnect').disabled=false;busy(false);L('連線完成 ✓','rx');setTimeout(autoGo,0);
 }
 async function connect(all){
   if(!navigator.bluetooth){L('此瀏覽器不支援 Web Bluetooth，請改用 Bluefy。','er');
@@ -335,7 +338,9 @@ $('#btnRender').onclick=renderCanvas;
 function busy(b){$('#btnPush').disabled=$('#btnCal').disabled=b||!device;}
 function msg(m,bad){$('#pushMsg').textContent=m;$('#pushMsg').style.color=bad?'var(--err)':'var(--gold2)';}
 async function doPush(cal){
-  if(xfer)return;
+  if(xfer||opening)return;opening=true;try{await doPush2(cal);}finally{opening=false;}
+}
+async function doPush2(cal){
   if(!device){toast('請先按「掃描並連線」');return;}
   busy(true);$('#prog').style.width='0';
   try{
@@ -357,7 +362,7 @@ function retry(why){
 async function sendImgPacket(){
   if(!xfer)return;
   if(xfer.idx>=xfer.packets){L('推圖完成 ✓','rx');$('#prog').style.width='100%';xfer=null;busy(false);
-    msg('✓ 已全部送達，等鑰匙圈換好畫面');return;}
+    msg('✓ 已全部送達，等鑰匙圈換好畫面');autoDone(true);return;}
   const off=xfer.idx*200, min=Math.min(200,xfer.total-off);
   const chunk=xfer.bytes.subarray(off,off+min);
   const body=[], len=min+10, idx=xfer.index, tot=xfer.total, pk=xfer.idx+1;
@@ -376,16 +381,63 @@ async function sendImgPacket(){
   cur._t=setTimeout(()=>{if(xfer===cur&&cur.wait)retry('5 秒沒有回應');},5000);
   if(!await writeChar(cFFF5,Uint8Array.from(body))&&xfer===cur&&cur.wait){clearTimeout(cur._t);setTimeout(()=>{if(xfer===cur&&cur.wait)retry('寫入失敗');},500);}
 }
-function failXfer(m){if(xfer)clearTimeout(xfer._t);xfer=null;busy(false);L('推圖中止：'+m,'er');msg('✗ '+m,true);}
+function failXfer(m){if(xfer)clearTimeout(xfer._t);xfer=null;busy(false);L('推圖中止：'+m,'er');msg('✗ '+m,true);autoDone(false);}
 
 $('#btnConnect').onclick=()=>connect(false);
 $('#btnConnectAll').onclick=()=>connect(true);
 $('#btnDisconnect').onclick=disconnect;
 $('#btnClear').onclick=()=>log.innerHTML='';
-renderCanvas();
+// --- calculator link (MQTT) ---
+function link(m,bad){$('#linkMsg').textContent='計算機連動：'+m;$('#linkMsg').style.color=bad?'var(--err)':'var(--gold2)';}
+function put(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}}
+let lastId=+get('kc_last')||0;
+function autoGo(){
+  if(!auto||xfer||opening)return;
+  if(!device){link('收到 '+auto.s+'，請按「掃描並連線」，連上會自動送出',true);return;}
+  $('#predText').value=auto.s;auto.run=true;link('收到 '+auto.s+'，自動推送中…');doPush(false);
+}
+function autoDone(ok){
+  if(!auto)return;
+  if(!auto.run){setTimeout(autoGo,300);return;}
+  if(ok){link('✓ '+auto.s+' 已自動送出');
+    if(auto.id){lastId=auto.id;put('kc_last',lastId);if(mq&&mq.connected)mq.publish(topic,'',{qos:1,retain:true});}
+    auto=null;return;}
+  auto.run=false;
+  if(++auto.n>=4){link(auto.s+' 自動推送失敗，請手動按推送',true);auto=null;return;}
+  setTimeout(autoGo,1500);
+}
+function onCalc(raw){
+  let d;try{d=JSON.parse(raw);}catch(e){return;}
+  if(!d||typeof d.s!=='string'||typeof d.f!=='string'||d.f.indexOf('AC')!==0||!/^-?[0-9.e+-]{1,24}$/.test(d.s))return;
+  if(d.id){if(d.id<=lastId||(auto&&auto.id===d.id))return;if(Math.abs(Date.now()-d.id)>600000){L('略過超過 10 分鐘的舊數字','mu');return;}}
+  auto={s:d.s,id:d.id||0,n:0,run:false};$('#predText').value=d.s;L('計算機送來 '+d.s,'rx');
+  link('收到 '+d.s);autoGo();
+}
+function mqStart(){
+  if(mq){mq.end(true);mq=null;}
+  const r=$('#room').value.trim();if(!r){link('未設定房號');return;}
+  if(typeof mqtt==='undefined'){link('載入中…');if(loading)return;loading=true;
+    const src=['https://unpkg.com/mqtt/dist/mqtt.min.js','https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js'];
+    (function next(){const u=src.shift();if(!u){loading=false;link('連線元件載入失敗，請檢查網路後重新整理',true);return;}
+      const e=document.createElement('script');e.src=u;e.onload=()=>{loading=false;mqStart();};e.onerror=next;document.head.appendChild(e);})();return;}
+  topic='mentalism/calc/'+r;link('連線中…');
+  const c=mq=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{keepalive:20,reconnectPeriod:1500});
+  c.on('connect',()=>{if(c!==mq)return;c.subscribe(topic,{qos:1});if(!auto)link('✓ 待命中，計算機按 AC 就會自動推送');});
+  c.on('close',()=>{if(c===mq&&!auto)link('網路斷線，重連中…',true);});
+  c.on('message',(t,m)=>{if(c===mq)onCalc(m.toString());});
+}
+const qr=new URLSearchParams(location.search).get('room');
+$('#room').value=qr||get('kc_room');if(qr)put('kc_room',qr);
+$('#room').onchange=()=>{put('kc_room',$('#room').value.trim());mqStart();};
+let hid=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else{awake();if(hid&&Date.now()-hid>3000)mqStart();}});
+let wl=null;async function awake(){try{if(navigator.wakeLock&&!document.hidden&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen');}catch(e){}}
+document.addEventListener('click',awake);
+renderCanvas();mqStart();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v7';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v8';
 })();
 </script>
 </body>
