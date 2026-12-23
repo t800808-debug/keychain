@@ -119,7 +119,7 @@
     <div class="row" style="margin-top:9px">
       <div><label>寬 px</label><input id="imgW" type="number" value="200"></div>
       <div><label>高 px</label><input id="imgH" type="number" value="200"></div>
-      <div><label>圖槽 index</label><input id="imgIdx" type="number" value="0"></div>
+      <div><label>圖槽</label><select id="slot"><option value="1">1（主圖）</option><option value="2">2（名片）</option></select></div>
     </div>
     <div class="grid" style="margin-top:9px">
       <button id="btnRender">預覽</button>
@@ -131,18 +131,15 @@
       <div><label>底色</label><select id="bgc"><option value="1">白</option><option value="0">黑</option><option value="3">紅</option><option value="2">黃</option></select></div>
       <div><label>字色</label><select id="fgc"><option value="0">黑</option><option value="3">紅</option><option value="1">白</option><option value="2">黃</option></select></div>
     </div>
-    <div class="row" style="margin-top:9px">
-      <div><label>上下偏移（列，負＝往上）</label><input id="offY" type="number" value="0"></div>
-      <div><label>左右偏移（行，負＝往左）</label><input id="offX" type="number" value="0"></div>
-    </div>
     <div class="grid" style="margin-top:9px">
-      <button id="btnCal">推送校正圖（量偏移用）</button>
+      <button id="btnCal">推送校正圖</button>
       <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="calMode" style="width:auto">預覽顯示校正圖</label>
     </div>
     <canvas id="cv" width="200" height="200"></canvas>
     <button class="primary" id="btnPush" style="width:100%" disabled>推送到鑰匙圈</button>
     <div class="bar"><i id="prog"></i></div>
-    <div class="hint">尺寸需符合你那顆鑰匙圈的實際解析度。先用 200×200 試，若裝置回 <code>TailError/HeaderError</code> 代表尺寸不符，微調寬高即可。字會自動置中放大並轉成黑白點陣（與原廠相同的 1-bit 打包）。</div>
+    <div id="pushMsg" style="margin-top:8px;font-size:14px;color:var(--gold2);min-height:22px"></div>
+    <div class="hint">螢幕是 200×200，寬高不用改。電子紙換畫面需要一些時間，等畫面停下來再推下一張。</div>
   </div>
 
   <div class="card">
@@ -211,6 +208,20 @@ function frame(core){ // core = [00,cmd,lenHi,lenLo,...payload]; append CRC LE
   const c=crc16(core);return Uint8Array.from([...core,c&0xFF,(c>>8)&0xFF]);}
 
 // --- connection ---
+async function setup(){
+  $('#devname').textContent=device.name||'裝置';L('連線中：'+(device.name||device.id));
+  gatt=await device.gatt.connect();cFFF4=cFFF5=cFFF6=null;
+  for(const s of await gatt.getPrimaryServices()){
+    let chs;try{chs=await s.getCharacteristics();}catch(e){continue;}
+    for(const ch of chs){const u=ch.uuid.toLowerCase();
+      if(u.includes('fff4'))cFFF4=ch;else if(u.includes('fff5'))cFFF5=ch;else if(u.includes('fff6'))cFFF6=ch;
+      else if(u.includes('2a28')){try{const fw=new TextDecoder().decode(await ch.readValue());$('#fw').textContent='韌體 '+fw;L('韌體版本：'+fw,'rx');}catch(e){}}}
+  }
+  if(!cFFF5||!cFFF6)throw new Error('找不到 FFF5/FFF6 特徵，可能不是這型裝置');
+  cFFF6.addEventListener('characteristicvaluechanged',onNotify);await cFFF6.startNotifications();
+  $('#pill').className='pill on';$('#pill').textContent='已連線';$('#diagErr').textContent='';
+  $('#btnConnect').disabled=true;$('#btnDisconnect').disabled=false;busy(false);L('連線完成 ✓','rx');
+}
 async function connect(all){
   if(!navigator.bluetooth){L('此瀏覽器不支援 Web Bluetooth，請改用 Bluefy。','er');
     toast('此瀏覽器不支援藍牙，請用 Bluefy');return;}
@@ -220,49 +231,27 @@ async function connect(all){
     device=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:opt}:{
       filters:[{services:[SVC_SCAN]}],optionalServices:opt});
     device.addEventListener('gattserverdisconnected',onDisc);
-    $('#devname').textContent=device.name||'裝置';
-    L('連線中：'+(device.name||device.id));
-    gatt=await device.gatt.connect();
-    const svcs=await gatt.getPrimaryServices();
-    for(const s of svcs){
-      let chs;try{chs=await s.getCharacteristics();}catch(e){continue;}
-      for(const ch of chs){
-        const u=ch.uuid.toLowerCase();
-        if(u.includes('fff4'))cFFF4=ch;
-        else if(u.includes('fff5'))cFFF5=ch;
-        else if(u.includes('fff6'))cFFF6=ch;
-        else if(u.includes('2a28')){try{const v=await ch.readValue();
-          const fw=new TextDecoder().decode(v);$('#fw').textContent='韌體 '+fw;L('韌體版本：'+fw,'rx');}catch(e){}}
-      }
-    }
-    if(!cFFF4&&!cFFF5)throw new Error('找不到 FFF4/FFF5 特徵，可能不是這型裝置');
-    if(cFFF6){await cFFF6.startNotifications();
-      cFFF6.addEventListener('characteristicvaluechanged',onNotify);L('已訂閱通知 FFF6','rx');}
-    $('#pill').className='pill on';$('#pill').textContent='已連線';
-    $('#btnConnect').disabled=true;$('#btnDisconnect').disabled=false;$('#btnPush').disabled=false;
-    L('連線完成 ✓','rx');toast('已連線 ✓');
+    await setup();toast('已連線 ✓');
   }catch(e){L('連線失敗：'+e.message,'er');toast('連線失敗：'+e.message);$('#diagErr').textContent='連線失敗：'+e.message;}
 }
 function onDisc(){$('#pill').className='pill off';$('#pill').textContent='未連線';
-  $('#btnConnect').disabled=false;$('#btnDisconnect').disabled=true;$('#btnPush').disabled=true;
-  cFFF4=cFFF5=cFFF6=null;L('裝置已斷線','er');}
+  $('#btnConnect').disabled=false;$('#btnDisconnect').disabled=true;busy(false);
+  cFFF4=cFFF5=cFFF6=null;L('裝置已斷線','er');if(xfer)failXfer('傳送途中斷線，請再按一次推送');}
 async function disconnect(){if(gatt&&gatt.connected)gatt.disconnect();onDisc();}
 
 // --- notifications / image ACK ---
 let xfer=null; // {bytes,total,packets,idx,w,h}
 function onNotify(e){
-  const b=new Uint8Array(e.target.value.buffer);
+  const v=e.target.value,b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);
   L('RX '+hex(b),'rx');
-  if(xfer){ // image ACK: look for header 11 22 33 44 ... status at +5
-    for(let i=0;i+6<=b.length;i++){
-      if(b[i]==0x11&&b[i+1]==0x22&&b[i+2]==0x33&&b[i+3]==0x44&&b[i+4]==0x01){
-        const st=b[i+5];
-        if(st==1){clearTimeout(xfer._t);xfer.idx++;sendImgPacket();}
-        else{L('裝置回報錯誤碼 '+st+'（1=OK 2=位址 4=表頭 5=表尾 6=CRC）','er');
-          failXfer('裝置拒收，狀態='+st);}
-        return;
-      }
-    }
+  if(!xfer||!xfer.wait)return;
+  for(let i=0;i+12<=b.length;i++){
+    if(b[i]!==0x11||b[i+1]!==0x22||b[i+2]!==0x33||b[i+3]!==0x44||b[i+4]!==1)continue;
+    if(crc16(b.subarray(i,i+10))!==(b[i+10]|b[i+11]<<8))continue;
+    clearTimeout(xfer._t);xfer.wait=false;
+    if(b[i+5]===1){xfer.idx++;xfer.tries=0;sendImgPacket();}
+    else retry('裝置回報錯誤碼 '+b[i+5]);
+    return;
   }
 }
 
@@ -270,8 +259,9 @@ function onNotify(e){
 async function writeChar(ch,data){
   if(!ch){L('尚未連線','er');toast('請先按「掃描並連線」');return;}
   try{if(ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(data);
-      else await ch.writeValue(data);L('TX '+hex(data),'tx');toast('已送出');}
-  catch(e){L('寫入失敗：'+e.message,'er');}
+      else await ch.writeValue(data);L('TX '+hex(data),'tx');if(ch!==cFFF5)toast('已送出');}
+  catch(e){L('寫入失敗：'+e.message,'er');return false;}
+  return true;
 }
 const CMD={
   date:()=>{const t=Math.floor((Date.now()+new Date().getTimezoneOffset()*-60000)/1000);
@@ -317,21 +307,21 @@ function renderCanvas(){
   let fs=Math.floor(h*0.72),txt=$('#predText').value||'';
   g.font=`bold ${fs}px -apple-system,"PingFang TC",sans-serif`;
   while(g.measureText(txt).width>w*0.88&&fs>8){fs-=2;g.font=`bold ${fs}px sans-serif`;}
-  g.fillText(txt,w/2,h/2+fs*0.03);
+  g.textBaseline='alphabetic';const m=g.measureText(txt);
+  g.fillText(txt,w/2+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,h/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
   return {w,h};
 }
 function packBits(w,h){
   const g=$('#cv').getContext('2d'),d=g.getImageData(0,0,w,h).data;
   const two=$('#cmode').value!=='1';
-  const nearest=(r,gg,b)=>{let bi=0,bd=1e18;const n=two?4:2;
-    for(let k=0;k<n;k++){const p=PALRGB[k],dr=r-p[0],dg=gg-p[1],db=b-p[2];
+  const use=window.__cal?(two?[0,1,3]:[0,1]):[+$('#bgc').value,+$('#fgc').value].map(v=>two?v:(v?1:0));
+  const nearest=(r,gg,b)=>{let bi=0,bd=1e18;
+    for(const k of use){const p=PALRGB[k],dr=r-p[0],dg=gg-p[1],db=b-p[2];
       const dd=0.299*dr*dr+0.587*dg*dg+0.114*db*db;if(dd<bd){bd=dd;bi=k;}}return bi;};
   const bpp=two?2:1, out=new Uint8Array(Math.ceil(w*h*bpp/8));
   let shift=8-bpp,byte=0,p=0;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const oy=+$('#offY').value|0, ox=+$('#offX').value|0;
-    const sy=((y+oy)%h+h)%h, sx=((x+ox)%w+w)%w;
-    const i=(sy*w+sx)*4, v=nearest(d[i],d[i+1],d[i+2]);
+    const i=(y*w+x)*4, v=nearest(d[i],d[i+1],d[i+2]);
     byte|=(v&(two?3:1))<<shift; shift-=bpp;
     if(shift<0){out[p++]=byte;shift=8-bpp;byte=0;}
   }
@@ -342,23 +332,32 @@ function packBits(w,h){
 // --- image transfer per q4.d ---
 $('#btnRender').onclick=renderCanvas;
 ['#cmode','#bgc','#fgc','#invert','#predText','#imgW','#imgH'].forEach(q=>$(q).addEventListener('change',renderCanvas));
-function doPush(){
-  if(!cFFF5){L('無 FFF5 特徵，無法推圖','er');return;}
-  const{w,h}=renderCanvas();
-  const bytes=packBits(w,h);
-  xfer={bytes,total:bytes.length,packets:Math.ceil(bytes.length/200),idx:0,
-    index:+$('#imgIdx').value&0xFFFF};
-  L(`開始推圖：${w}×${h}，${bytes.length} bytes，${xfer.packets} 段`,'tx');
-  $('#btnPush').disabled=true;sendImgPacket();
+function busy(b){$('#btnPush').disabled=$('#btnCal').disabled=b||!device;}
+function msg(m,bad){$('#pushMsg').textContent=m;$('#pushMsg').style.color=bad?'var(--err)':'var(--gold2)';}
+async function doPush(cal){
+  if(xfer)return;
+  if(!device){toast('請先按「掃描並連線」');return;}
+  busy(true);$('#prog').style.width='0';
+  try{
+    if(!gatt||!gatt.connected||!cFFF5){msg('重新連線中…');await setup();busy(true);}
+    window.__cal=cal;const{w,h}=renderCanvas(),bytes=packBits(w,h);
+    window.__cal=$('#calMode').checked;renderCanvas();
+    xfer={bytes,total:bytes.length,packets:Math.ceil(bytes.length/200),idx:0,index:+$('#slot').value,tries:0,wait:false};
+    L(`開始推圖：${w}×${h}，圖槽 ${xfer.index}，${xfer.packets} 段`,'tx');sendImgPacket();
+  }catch(e){failXfer('連線失敗：'+e.message);}
 }
-$('#btnPush').onclick=()=>{window.__cal=$('#calMode').checked;doPush();window.__cal=false;renderCanvas();};
-$('#btnCal').onclick=()=>{window.__cal=true;doPush();setTimeout(()=>{window.__cal=$('#calMode').checked;},0);};
+$('#btnPush').onclick=()=>doPush($('#calMode').checked);
+$('#btnCal').onclick=()=>doPush(true);
 $('#calMode').addEventListener('change',()=>{window.__cal=$('#calMode').checked;renderCanvas();});
-['#offY','#offX'].forEach(q=>$(q).addEventListener('change',renderCanvas));
+function retry(why){
+  if(!xfer)return;xfer.wait=false;
+  if(++xfer.tries>3){failXfer(why+'（第 '+(xfer.idx+1)+' 段，重試 3 次仍失敗）');return;}
+  L(why+'，重送第 '+(xfer.idx+1)+' 段','mu');sendImgPacket();
+}
 async function sendImgPacket(){
   if(!xfer)return;
-  if(xfer.idx>=xfer.packets){L('推圖完成 ✓','rx');$('#prog').style.width='100%';
-    xfer=null;$('#btnPush').disabled=false;return;}
+  if(xfer.idx>=xfer.packets){L('推圖完成 ✓','rx');$('#prog').style.width='100%';xfer=null;busy(false);
+    msg('✓ 已全部送達，等鑰匙圈換好畫面');return;}
   const off=xfer.idx*200, min=Math.min(200,xfer.total-off);
   const chunk=xfer.bytes.subarray(off,off+min);
   const body=[], len=min+10, idx=xfer.index, tot=xfer.total, pk=xfer.idx+1;
@@ -372,11 +371,12 @@ async function sendImgPacket(){
   body.push(0x55,0x66,0x77,0x88);
   const c=crc16(body);body.push(c&255,(c>>8)&255);
   $('#prog').style.width=Math.round(pk/xfer.packets*100)+'%';
-  clearTimeout(xfer._t);const myIdx=xfer.idx;
-  xfer._t=setTimeout(()=>{if(xfer&&xfer.idx===myIdx){L('（逾時未收 ACK，重送本段）','mu');sendImgPacket();}},2500);
-  await writeChar(cFFF5,Uint8Array.from(body));
+  msg('傳送中 '+pk+' / '+xfer.packets);
+  const cur=xfer;clearTimeout(cur._t);cur.wait=true;
+  cur._t=setTimeout(()=>{if(xfer===cur&&cur.wait)retry('5 秒沒有回應');},5000);
+  if(!await writeChar(cFFF5,Uint8Array.from(body))&&xfer===cur&&cur.wait){clearTimeout(cur._t);setTimeout(()=>{if(xfer===cur&&cur.wait)retry('寫入失敗');},500);}
 }
-function failXfer(m){L('推圖中止：'+m,'er');if(xfer){clearTimeout(xfer._t);}xfer=null;$('#btnPush').disabled=false;}
+function failXfer(m){if(xfer)clearTimeout(xfer._t);xfer=null;busy(false);L('推圖中止：'+m,'er');msg('✗ '+m,true);}
 
 $('#btnConnect').onclick=()=>connect(false);
 $('#btnConnectAll').onclick=()=>connect(true);
@@ -385,7 +385,7 @@ $('#btnClear').onclick=()=>log.innerHTML='';
 renderCanvas();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v6';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v7';
 })();
 </script>
 </body>
