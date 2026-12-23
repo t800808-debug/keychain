@@ -430,14 +430,15 @@ function mqStart(){
 const qr=new URLSearchParams(location.search).get('room');
 $('#room').value=qr||get('kc_room');if(qr)put('kc_room',qr);
 $('#room').onchange=()=>{put('kc_room',$('#room').value.trim());mqStart();};
-let hid=0;
+let hid=0,beat=Date.now();
+setInterval(()=>{const n=Date.now();if(n-beat>4000&&!document.hidden)mqStart();beat=n;},1000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else{awake();if(hid&&Date.now()-hid>3000)mqStart();}});
 let wl=null;async function awake(){try{if(navigator.wakeLock&&!document.hidden&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen');}catch(e){}}
 document.addEventListener('click',awake);
 renderCanvas();mqStart();
 L('就緒。先「掃描並連線」，再推送預言圖。','mu');
 $('#diagJs').textContent='腳本已載入 ✓';$('#diagJs').style.color='var(--ok)';
-$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v8';
+$('#diagBt').textContent='藍牙 API：'+(navigator.bluetooth?'可用 ✓':'不可用 ✗（請用 Bluefy 開）')+' · v9';
 })();
 </script>
 </body>
